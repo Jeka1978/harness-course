@@ -1,6 +1,7 @@
 package com.harness.permission;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
@@ -24,9 +25,10 @@ public class ConsolePermissionPrompt implements PermissionPrompt {
     private final BufferedReader input;
     private final PrintStream output;
 
-    public ConsolePermissionPrompt() {
+    @Autowired
+    public ConsolePermissionPrompt(BufferedReader consoleReader) {
         // Рабочий диалог читает UTF-8 из stdin; второй конструктор позволяет тестам подставить строки.
-        this(new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8)), System.out);
+        this(consoleReader, System.out);
     }
 
     ConsolePermissionPrompt(BufferedReader input, PrintStream output) {

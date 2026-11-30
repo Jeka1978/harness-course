@@ -35,21 +35,25 @@ public class Agent {
     private final Compactor compactor;
     static final String BLOCK_NOTICE = """
             TOOL CALL BLOCKED — HARD RESTRICTION
-
+            
             The previous tool call was blocked. This operation and all previously failed approaches are strictly forbidden.
-
+            
             You MUST NOT retry any blocked or previously failed operation, including with identical, equivalent, or superficially modified arguments.
-
+            
             You MAY continue the original task ONLY if you can identify a genuinely different, untried approach that could make meaningful progress.
-
+            
             If no such approach exists, you MUST STOP immediately and clearly explain to the user why the task cannot be completed and what is blocking you.
-
+            
             Under no circumstances attempt a blocked operation again.
             """;
-    /** {@code null} у главного агента, непустой у субагента. */
+    /**
+     * {@code null} у главного агента, непустой у субагента.
+     */
     private final @Nullable String agentId;
 
-    /** Список типов агентов передаётся один раз за разговор. */
+    /**
+     * Список типов агентов передаётся один раз за разговор.
+     */
     private boolean agentsListed;
 
 
@@ -102,17 +106,17 @@ public class Agent {
             conversation.countedByModel(response.getMetadata().getUsage());
             publisher.publishEvent(new AgentEvent.AgentSpoke(assistantMessage.getText()));
             contextChanged("ответ модели");
-            if(!assistantMessage.hasToolCalls()){
+            if (!assistantMessage.hasToolCalls()) {
                 if (isMain()) {
                     publisher.publishEvent(new AgentEvent.TurnFinished(Duration.between(startTime, Instant.now()), iteration));
                 }
                 return assistantMessage.getText();
             }
-            executeAll(assistantMessage,repeatedCallGuard);
+            executeAll(assistantMessage, repeatedCallGuard);
             contextChanged("ответы инструментов");
         }
-        publisher.publishEvent(new AgentEvent.TurnLimitReached(agentProperties.maxTurns()));
         if (isMain()) {
+            publisher.publishEvent(new AgentEvent.TurnLimitReached(agentProperties.maxTurns()));
             publisher.publishEvent(new AgentEvent.TurnFinished(Duration.between(startTime, Instant.now()), agentProperties.maxTurns()));
         }
         return "Достигнут предел в %d итераций — задача не завершена.".formatted(agentProperties.maxTurns());
@@ -142,13 +146,13 @@ public class Agent {
         List<ToolResponseMessage.ToolResponse> toolResponses = new ArrayList<>();
         boolean anyBlocked = false;
         for (AssistantMessage.ToolCall toolCall : assistantMessage.getToolCalls()) {
-            ToolResult toolResult = repeatedCallGuard.execute(toolRegistry,toolCall,publisher);
+            ToolResult toolResult = repeatedCallGuard.execute(toolRegistry, toolCall, publisher);
             anyBlocked |= repeatedCallGuard.isBlocked();
             todos.countToolResult(toolCall.arguments(), toolResult);
-            toolResponses.add(new ToolResponseMessage.ToolResponse(toolCall.id(),toolCall.name(),toolResult.content()));
+            toolResponses.add(new ToolResponseMessage.ToolResponse(toolCall.id(), toolCall.name(), toolResult.content()));
         }
         conversation.addToolResponses(ToolResponseMessage.builder().responses(toolResponses).build());
-        if(anyBlocked){
+        if (anyBlocked) {
             conversation.addUserMessage(BLOCK_NOTICE);
         } else if (isMain()) {
             todos.reminderAfterToolResults().ifPresent(conversation::addSystemReminder);
@@ -168,6 +172,13 @@ public class Agent {
                 )
                 .build();
     }
+
+    public void clear() {
+        conversation.clear();
+        todos.replace(List.of());
+        agentsListed = false;
+    }
+
 
     public static final class Builder {
 
@@ -203,7 +214,9 @@ public class Agent {
             return this;
         }
 
-        /** Номер есть только у субагента: главного отличает как раз то, что номера у него нет. */
+        /**
+         * Номер есть только у субагента: главного отличает как раз то, что номера у него нет.
+         */
         public Builder agentId(String agentId) {
             this.agentId = agentId;
             return this;

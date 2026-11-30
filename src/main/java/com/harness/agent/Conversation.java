@@ -96,4 +96,14 @@ public class Conversation {
         }
         return freed;
     }
+
+    public boolean isEmpty() {
+        return messages.isEmpty();
+    }
+
+    public void clear() {
+        messages.clear();
+        countedMessages = 0;
+        countedTokens = TokenEstimator.estimate(systemPrompt);
+    }
 }

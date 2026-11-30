@@ -41,10 +41,22 @@ class SystemPromptBuilderTest {
         }
     }
 
+    /** Пустышка под именем {@code Task}: подсказке о разведке нужно только, есть ли он в реестре. */
+    static class FakeTask extends FakeTool {
+        @Override
+        public String name() {
+            return "Task";
+        }
+    }
+
     private SystemPromptBuilder builder(boolean personality) {
+        return builder(personality, new FakeTool());
+    }
+
+    private SystemPromptBuilder builder(boolean personality, Tool<?>... tools) {
         ToolRegistry registry =
                 com.harness.TestPermissionConfig.registry(
-                        List.of(new FakeTool()),
+                        List.of(tools),
                         БЕЗ_СОБЫТИЙ,
                         new FileStateCache(),
                         TestPermissionConfig.permissive(),
@@ -93,6 +105,12 @@ class SystemPromptBuilderTest {
                 "# Function result clearing",
                 "The " + Compactor.KEEP_RECENT_RESULTS + " most recent results are always kept.",
                 Compactor.CLEARED);
+    }
+
+    @Test
+    void delegationHintOnlyWhenTaskIsRegistered() {
+        assertThat(builder(false, new FakeTool(), new FakeTask()).build(List.of())).contains("Use the Task tool");
+        assertThat(builder(false).build(List.of())).doesNotContain("Task");
     }
 
     /** Главный тезис урока: характер — это данные, а не код. */

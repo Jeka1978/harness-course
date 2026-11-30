@@ -37,12 +37,16 @@ public class Compactor {
         if (conversation.tokens() < autocompactThreshold) {
             return;
         }
+        compact(conversation);
+        publisher.publishEvent(new AgentEvent.ContextChanged("автокомпакт"));
+
+    }
+
+    public void compact(Conversation conversation) {
         List<Message> request = new ArrayList<>(conversation.toPromptMessages());
         request.add(new UserMessage(SUMMARY_REQUEST));
         String summary = chatModel.call(new Prompt(request)).getResult().getOutput().getText();
         conversation.replaceWithSummary(SUMMARY_HEADER+summary);
-        publisher.publishEvent(new AgentEvent.ContextChanged("автокомпакт"));
-
     }
 
 

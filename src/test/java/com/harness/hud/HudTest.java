@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.harness.agent.Agent;
 import com.harness.agent.Conversation;
 import com.harness.agent.event.AgentEvent;
+import com.harness.context.ContextManager;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,7 @@ class HudTest {
                         List.of(),
                         com.harness.TestPermissionConfig.evaluator(
                                 com.harness.TestPermissionConfig.permissive()),
-                        16384);
+                        16384, Mockito.mock(ContextManager.class), List.of());
     }
 
     private String output() {
@@ -125,7 +126,7 @@ class HudTest {
                         agent,
                         List.of(new com.harness.tool.impl.BashTool(new com.harness.tool.WorkspaceGuard(properties))),
                         permissions,
-                        16384);
+                        16384, Mockito.mock(ContextManager.class), List.of());
         List<BootLine> lines =
                 org.springframework.test.util.ReflectionTestUtils.invokeMethod(
                         monitor, "collectBootLines", 160);
@@ -147,7 +148,7 @@ class HudTest {
                         List.of(new com.harness.tool.impl.BashTool(new com.harness.tool.WorkspaceGuard(properties))),
                         com.harness.TestPermissionConfig.evaluator(
                                 com.harness.TestPermissionConfig.permissive()),
-                        16384);
+                        16384, Mockito.mock(ContextManager.class), List.of());
         List<BootLine> lines =
                 org.springframework.test.util.ReflectionTestUtils.invokeMethod(
                         monitor, "collectBootLines", 160);

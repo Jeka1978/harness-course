@@ -16,6 +16,7 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
@@ -127,17 +128,34 @@ public class GlobTool implements Tool<GlobTool.Input> {
     }
 
     /**
-     * {@code PathMatcher} из JDK требует для {@code **}{@code /} хотя бы один разделитель,
-     * то есть файл в корне поиска таким шаблоном не находится. Модель же пишет его,
-     * подразумевая «везде», — поэтому проверяем заодно и вариант без префикса.
+     * {@code PathMatcher} из JDK требует для {@code **}{@code /} хотя бы одну папку: файл в корне
+     * поиска шаблоном {@code **}{@code /*.java} не находится, а {@code demo/**}{@code /*.java} не видит
+     * файлов прямо в {@code demo}. Модель же пишет {@code **}{@code /} в смысле «ноль или больше папок»,
+     * как в оригинале, — поэтому проверяем заодно все варианты, где такие куски выброшены.
      */
      static PathMatcher matcherFor(String pattern) {
-        PathMatcher asWritten = FileSystems.getDefault().getPathMatcher("glob:" + pattern);
-        if (!pattern.startsWith("**/")) {
-            return asWritten;
+        List<PathMatcher> variants = withoutDoubleStars(pattern).stream()
+                .map(variant -> FileSystems.getDefault().getPathMatcher("glob:" + variant))
+                .toList();
+        return path -> variants.stream().anyMatch(matcher -> matcher.matches(path));
+    }
+
+    /** Шаблон как написан и все его варианты без отдельных кусков {@code **}{@code /}. */
+    private static List<String> withoutDoubleStars(String pattern) {
+        return withoutDoubleStars(pattern, 0).stream().distinct().toList();
+    }
+
+    private static List<String> withoutDoubleStars(String pattern, int from) {
+        int at = pattern.indexOf("**/", from);
+        while (at > 0 && pattern.charAt(at - 1) != '/') {
+            at = pattern.indexOf("**/", at + 1);
         }
-        PathMatcher atRoot = FileSystems.getDefault().getPathMatcher("glob:" + pattern.substring(3));
-        return path -> asWritten.matches(path) || atRoot.matches(path);
+        if (at < 0) {
+            return List.of(pattern);
+        }
+        List<String> variants = new ArrayList<>(withoutDoubleStars(pattern, at + 3));
+        variants.addAll(withoutDoubleStars(pattern.substring(0, at) + pattern.substring(at + 3), at));
+        return variants;
     }
 
     @Override
