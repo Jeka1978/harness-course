@@ -5,6 +5,7 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
+import reactor.core.publisher.Flux;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -48,6 +49,25 @@ public class ScriptedChatModel implements ChatModel {
                             .formatted(receivedPrompts.size()));
         }
         return new ChatResponse(List.of(new Generation(next)));
+    }
+
+    /**
+     * Тот же сценарий, но потоком — как настоящая модель. Текст режется по три символа, вызовы
+     * инструментов уезжают последним куском: так делает Ollama. Отдай мы весь текст
+     * одним куском, тесты сборки прошли бы и на коде, который склеивать не умеет.
+     */
+    @Override
+    public Flux<ChatResponse> stream(Prompt prompt) {
+        AssistantMessage next = call(prompt).getResult().getOutput();
+        String text = next.getText() == null ? "" : next.getText();
+        List<ChatResponse> chunks = new ArrayList<>();
+        for (int i = 0; i < text.length(); i += 3) {
+            String piece = text.substring(i, Math.min(i + 3, text.length()));
+            chunks.add(new ChatResponse(List.of(new Generation(new AssistantMessage(piece)))));
+        }
+        AssistantMessage last = AssistantMessage.builder().content("").toolCalls(next.getToolCalls()).build();
+        chunks.add(new ChatResponse(List.of(new Generation(last))));
+        return Flux.fromIterable(chunks);
     }
 
     /** Промпты в том порядке, в котором их получила модель. */
